@@ -20,9 +20,11 @@ import ua.edu.chnu.kkn.pagercomponentexample.di.appModule
 import ua.edu.chnu.kkn.pagercomponentexample.theme.FitPulseColors
 import ua.edu.chnu.kkn.pagercomponentexample.theme.FitPulseTheme
 import ua.edu.chnu.kkn.pagercomponentexample.ui.auth.AuthViewModel
+import ua.edu.chnu.kkn.pagercomponentexample.ui.home.HomeViewModel
 import ua.edu.chnu.kkn.pagercomponentexample.ui.main.MainViewModel
 import ua.edu.chnu.kkn.pagercomponentexample.ui.navigation.AppRoute
 import ua.edu.chnu.kkn.pagercomponentexample.ui.onboarding.OnboardingViewModel
+import ua.edu.chnu.kkn.pagercomponentexample.ui.screens.HomeScreen
 import ua.edu.chnu.kkn.pagercomponentexample.ui.screens.LoginScreen
 import ua.edu.chnu.kkn.pagercomponentexample.ui.screens.OnboardingScreen
 
@@ -81,6 +83,19 @@ fun App() {
                                     backStack.add(AppRoute.Onboarding)
                                 },
                                 onLoginSuccess = {
+                                    backStack.clear()
+                                    backStack.add(AppRoute.Home)
+                                }
+                            )
+                        }
+
+                        entry<AppRoute.Home> {
+                            val homeViewModel: HomeViewModel = koinViewModel()
+                            HomeScreen(
+                                viewModel = homeViewModel,
+                                onNavigateToAuth = {
+                                    backStack.clear()
+                                    backStack.add(AppRoute.Auth)
                                 }
                             )
                         }
