@@ -1,10 +1,5 @@
 package ua.edu.chnu.kkn.pagercomponentexample.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,14 +31,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,9 +46,7 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import androidx.window.core.layout.WindowWidthSizeClass
-import kotlinx.coroutines.delay
-import ua.edu.chnu.kkn.pagercomponentexample.domain.model.Workout
-import ua.edu.chnu.kkn.pagercomponentexample.domain.model.WorkoutCategory
+import ua.edu.chnu.kkn.pagercomponentexample.domain.model.Review
 import ua.edu.chnu.kkn.pagercomponentexample.theme.FitPulseColors
 import ua.edu.chnu.kkn.pagercomponentexample.ui.FitPulseIcons
 import ua.edu.chnu.kkn.pagercomponentexample.ui.home.HomeEffect
@@ -72,22 +61,14 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsState()
-    val workouts = viewModel.workoutsFlow.collectAsLazyPagingItems()
-    var toastMessage by remember { mutableStateOf<String?>(null) }
+    val reviews = viewModel.reviewsFlow.collectAsLazyPagingItems()
 
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
                 is HomeEffect.NavigateToAuth -> onNavigateToAuth()
-                is HomeEffect.ShowToast -> toastMessage = effect.message
+                is HomeEffect.ShowToast -> Unit
             }
-        }
-    }
-
-    LaunchedEffect(toastMessage) {
-        if (toastMessage != null) {
-            delay(2500)
-            toastMessage = null
         }
     }
 
@@ -96,70 +77,40 @@ fun HomeScreen(
     val isExpanded = widthClass == WindowWidthSizeClass.EXPANDED
     val isMedium = widthClass == WindowWidthSizeClass.MEDIUM
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
             .background(FitPulseColors.Background)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            HomeTopBar(
-                isUkrainian = state.isUkrainian,
-                onRefreshClick = { workouts.refresh() },
-                onLanguageToggle = { viewModel.processIntent(HomeIntent.ToggleLanguage(it)) },
-                onLogoutClick = { viewModel.processIntent(HomeIntent.LogoutClicked) }
-            )
+        HomeTopBar(
+            isUkrainian = state.isUkrainian,
+            onRefreshClick = { reviews.refresh() },
+            onLanguageToggle = { viewModel.processIntent(HomeIntent.ToggleLanguage(it)) },
+            onLogoutClick = { viewModel.processIntent(HomeIntent.LogoutClicked) }
+        )
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(FitPulseColors.SurfaceContainerHighest.copy(alpha = 0.4f))
-            )
-
-            if (isExpanded) {
-                HomeListDetailExpandedLayout(
-                    workouts = workouts,
-                    state = state,
-                    onIntent = viewModel::processIntent,
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                HomeListDetailSinglePaneLayout(
-                    workouts = workouts,
-                    state = state,
-                    isMedium = isMedium,
-                    onIntent = viewModel::processIntent,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        AnimatedVisibility(
-            visible = toastMessage != null,
-            enter = fadeIn() + slideInVertically(initialOffsetY = { -it }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { -it }),
+        Box(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 68.dp, start = 20.dp, end = 20.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(FitPulseColors.SurfaceContainerHighest)
-                    .border(
-                        BorderStroke(1.dp, FitPulseColors.PrimaryContainer),
-                        RoundedCornerShape(12.dp)
-                    )
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    text = toastMessage ?: "",
-                    color = FitPulseColors.TextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFamily = FontFamily.Monospace
-                )
-            }
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(FitPulseColors.SurfaceContainerHighest.copy(alpha = 0.4f))
+        )
+
+        if (isExpanded) {
+            HomeListDetailExpandedLayout(
+                reviews = reviews,
+                state = state,
+                onIntent = viewModel::processIntent,
+                modifier = Modifier.weight(1f)
+            )
+        } else {
+            HomeListDetailSinglePaneLayout(
+                reviews = reviews,
+                state = state,
+                isMedium = isMedium,
+                onIntent = viewModel::processIntent,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
@@ -294,18 +245,17 @@ private fun HomeTopBar(
 
 @Composable
 private fun HomeListDetailExpandedLayout(
-    workouts: LazyPagingItems<Workout>,
+    reviews: LazyPagingItems<Review>,
     state: HomeState,
     onIntent: (HomeIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(modifier = modifier.fillMaxSize()) {
-        WorkoutListPane(
-            workouts = workouts,
-            selectedWorkoutId = state.selectedWorkout?.id,
-            bookedWorkoutIds = state.bookedWorkoutIds,
+        ReviewListPane(
+            reviews = reviews,
+            selectedReviewId = state.selectedReview?.id,
             isUkrainian = state.isUkrainian,
-            onWorkoutClick = { onIntent(HomeIntent.SelectWorkout(it)) },
+            onReviewClick = { onIntent(HomeIntent.SelectReview(it)) },
             modifier = Modifier
                 .fillMaxHeight()
                 .weight(0.42f)
@@ -323,15 +273,13 @@ private fun HomeListDetailExpandedLayout(
                 .fillMaxHeight()
                 .weight(0.58f)
         ) {
-            val selected = state.selectedWorkout
+            val selected = state.selectedReview
             if (selected != null) {
-                WorkoutDetailPane(
-                    workout = selected,
+                ReviewDetailPane(
+                    review = selected,
                     isUkrainian = state.isUkrainian,
-                    isBooked = selected.id in state.bookedWorkoutIds,
                     showBackButton = false,
-                    onBackClick = {},
-                    onToggleBooking = { onIntent(HomeIntent.ToggleBooking(selected.id)) }
+                    onBackClick = {}
                 )
             } else {
                 EmptyDetailPlaceholder(isUkrainian = state.isUkrainian)
@@ -342,13 +290,13 @@ private fun HomeListDetailExpandedLayout(
 
 @Composable
 private fun HomeListDetailSinglePaneLayout(
-    workouts: LazyPagingItems<Workout>,
+    reviews: LazyPagingItems<Review>,
     state: HomeState,
     isMedium: Boolean,
     onIntent: (HomeIntent) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val selected = state.selectedWorkout
+    val selected = state.selectedReview
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
@@ -360,22 +308,19 @@ private fun HomeListDetailSinglePaneLayout(
         }
 
         if (selected != null) {
-            WorkoutDetailPane(
-                workout = selected,
+            ReviewDetailPane(
+                review = selected,
                 isUkrainian = state.isUkrainian,
-                isBooked = selected.id in state.bookedWorkoutIds,
                 showBackButton = true,
                 onBackClick = { onIntent(HomeIntent.ClearSelection) },
-                onToggleBooking = { onIntent(HomeIntent.ToggleBooking(selected.id)) },
                 modifier = paneModifier
             )
         } else {
-            WorkoutListPane(
-                workouts = workouts,
-                selectedWorkoutId = null,
-                bookedWorkoutIds = state.bookedWorkoutIds,
+            ReviewListPane(
+                reviews = reviews,
+                selectedReviewId = null,
                 isUkrainian = state.isUkrainian,
-                onWorkoutClick = { onIntent(HomeIntent.SelectWorkout(it)) },
+                onReviewClick = { onIntent(HomeIntent.SelectReview(it)) },
                 modifier = paneModifier
             )
         }
@@ -383,15 +328,14 @@ private fun HomeListDetailSinglePaneLayout(
 }
 
 @Composable
-private fun WorkoutListPane(
-    workouts: LazyPagingItems<Workout>,
-    selectedWorkoutId: String?,
-    bookedWorkoutIds: Set<String>,
+private fun ReviewListPane(
+    reviews: LazyPagingItems<Review>,
+    selectedReviewId: String?,
     isUkrainian: Boolean,
-    onWorkoutClick: (Workout) -> Unit,
+    onReviewClick: (Review) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val refreshState = workouts.loadState.refresh
+    val refreshState = reviews.loadState.refresh
 
     Box(modifier = modifier.fillMaxSize()) {
         when (refreshState) {
@@ -406,7 +350,7 @@ private fun WorkoutListPane(
                         strokeWidth = 3.dp
                     )
                     Text(
-                        text = if (isUkrainian) "Завантаження тренувань..." else "Loading workouts...",
+                        text = if (isUkrainian) "Завантаження відгуків..." else "Loading reviews...",
                         color = FitPulseColors.TextSecondary,
                         fontSize = 13.sp,
                         fontFamily = FontFamily.Monospace
@@ -417,9 +361,9 @@ private fun WorkoutListPane(
             is LoadState.Error -> {
                 ErrorStateBlock(
                     message = refreshState.error.message
-                        ?: if (isUkrainian) "Не вдалося завантажити список" else "Failed to load workouts",
+                        ?: if (isUkrainian) "Не вдалося завантажити відгуки" else "Failed to load reviews",
                     isUkrainian = isUkrainian,
-                    onRetry = { workouts.retry() },
+                    onRetry = { reviews.retry() },
                     modifier = Modifier
                         .align(Alignment.Center)
                         .padding(24.dp)
@@ -427,97 +371,106 @@ private fun WorkoutListPane(
             }
 
             is LoadState.NotLoading -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item(key = "header_banner") {
-                        Column(modifier = Modifier.padding(bottom = 4.dp)) {
-                            Text(
-                                text = if (isUkrainian) "РОЗКЛАД ТРЕНУВАНЬ" else "WORKOUT SCHEDULE",
-                                color = FitPulseColors.PrimaryContainer,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                letterSpacing = 1.2.sp
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (isUkrainian) {
-                                    "Оберіть заняття для перегляду деталей"
-                                } else {
-                                    "Select a session to inspect details"
-                                },
-                                color = FitPulseColors.TextSecondary,
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-
-                    items(
-                        count = workouts.itemCount,
-                        key = workouts.itemKey { it.id }
-                    ) { index ->
-                        val workout = workouts[index]
-                        if (workout != null) {
-                            WorkoutListItemCard(
-                                workout = workout,
-                                isUkrainian = isUkrainian,
-                                isSelected = workout.id == selectedWorkoutId,
-                                isBooked = workout.id in bookedWorkoutIds,
-                                onClick = { onWorkoutClick(workout) }
-                            )
-                        }
-                    }
-
-                    when (val appendState = workouts.loadState.append) {
-                        is LoadState.Loading -> {
-                            item(key = "append_loading") {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 16.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = FitPulseColors.PrimaryContainer,
-                                        modifier = Modifier.size(28.dp),
-                                        strokeWidth = 2.5.dp
-                                    )
-                                }
-                            }
-                        }
-
-                        is LoadState.Error -> {
-                            item(key = "append_error") {
-                                ErrorStateBlock(
-                                    message = appendState.error.message
-                                        ?: if (isUkrainian) "Помилка дозавантаження" else "Failed to load more",
-                                    isUkrainian = isUkrainian,
-                                    onRetry = { workouts.retry() },
-                                    modifier = Modifier.fillMaxWidth()
+                if (reviews.itemCount == 0) {
+                    EmptyListState(
+                        isUkrainian = isUkrainian,
+                        onRefresh = { reviews.refresh() },
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        item(key = "header_banner") {
+                            Column(modifier = Modifier.padding(bottom = 4.dp)) {
+                                Text(
+                                    text = if (isUkrainian) "ВІДГУКИ FITPULSE • API" else "FITPULSE REVIEWS • API",
+                                    color = FitPulseColors.PrimaryContainer,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                    letterSpacing = 1.2.sp
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = if (isUkrainian) {
+                                        "Оберіть відгук для перегляду деталей"
+                                    } else {
+                                        "Select a review to inspect details"
+                                    },
+                                    color = FitPulseColors.TextSecondary,
+                                    fontSize = 13.sp
                                 )
                             }
                         }
 
-                        is LoadState.NotLoading -> {
-                            if (appendState.endOfPaginationReached && workouts.itemCount > 0) {
-                                item(key = "append_end") {
-                                    Text(
-                                        text = if (isUkrainian) {
-                                            "Усі тренування завантажено (${workouts.itemCount})"
-                                        } else {
-                                            "All workouts loaded (${workouts.itemCount})"
-                                        },
-                                        color = FitPulseColors.TextTertiary,
-                                        fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        textAlign = TextAlign.Center,
+                        items(
+                            count = reviews.itemCount,
+                            key = reviews.itemKey { it.id }
+                        ) { index ->
+                            val review = reviews[index]
+                            if (review != null) {
+                                ReviewListItemCard(
+                                    review = review,
+                                    isUkrainian = isUkrainian,
+                                    isSelected = review.id == selectedReviewId,
+                                    onClick = { onReviewClick(review) }
+                                )
+                            }
+                        }
+
+                        when (val appendState = reviews.loadState.append) {
+                            is LoadState.Loading -> {
+                                item(key = "append_loading") {
+                                    Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 12.dp)
+                                            .padding(vertical = 16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator(
+                                            color = FitPulseColors.PrimaryContainer,
+                                            modifier = Modifier.size(28.dp),
+                                            strokeWidth = 2.5.dp
+                                        )
+                                    }
+                                }
+                            }
+
+                            is LoadState.Error -> {
+                                item(key = "append_error") {
+                                    ErrorStateBlock(
+                                        message = appendState.error.message
+                                            ?: if (isUkrainian) "Помилка дозавантаження" else "Failed to load more",
+                                        isUkrainian = isUkrainian,
+                                        onRetry = { reviews.retry() },
+                                        modifier = Modifier.fillMaxWidth()
                                     )
+                                }
+                            }
+
+                            is LoadState.NotLoading -> {
+                                if (appendState.endOfPaginationReached && reviews.itemCount > 0) {
+                                    item(key = "append_end") {
+                                        Text(
+                                            text = if (isUkrainian) {
+                                                "Усі відгуки завантажено (${reviews.itemCount})"
+                                            } else {
+                                                "All reviews loaded (${reviews.itemCount})"
+                                            },
+                                            color = FitPulseColors.TextTertiary,
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 12.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -529,11 +482,10 @@ private fun WorkoutListPane(
 }
 
 @Composable
-private fun WorkoutListItemCard(
-    workout: Workout,
+private fun ReviewListItemCard(
+    review: Review,
     isUkrainian: Boolean,
     isSelected: Boolean,
-    isBooked: Boolean,
     onClick: () -> Unit
 ) {
     val borderColor = if (isSelected) {
@@ -555,81 +507,36 @@ private fun WorkoutListItemCard(
             .border(BorderStroke(if (isSelected) 1.5.dp else 1.dp, borderColor), RoundedCornerShape(16.dp))
             .clickable { onClick() }
             .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(FitPulseColors.SurfaceContainerHighest),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = categoryIcon(workout.category),
-                        contentDescription = null,
-                        tint = FitPulseColors.PrimaryContainer,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
+            Text(
+                text = review.productName,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
 
-                Text(
-                    text = if (isUkrainian) workout.category.labelUa.uppercase() else workout.category.labelEn.uppercase(),
-                    color = FitPulseColors.SecondaryContainer,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 0.8.sp
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (isBooked) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(FitPulseColors.PrimaryContainer.copy(alpha = 0.18f))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            text = if (isUkrainian) "ЗАПИСАНО" else "BOOKED",
-                            color = FitPulseColors.PrimaryContainer,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
-                }
-
-                Text(
-                    text = workout.startTime,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
-                )
-            }
+            RatingBadge(rating = review.rating)
         }
 
-        Text(
-            text = if (isUkrainian) workout.titleUa else workout.titleEn,
-            color = Color.White,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (review.text.isNotBlank()) {
+            Text(
+                text = review.text,
+                color = FitPulseColors.TextSecondary,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -637,38 +544,59 @@ private fun WorkoutListItemCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = workout.trainerName,
-                color = FitPulseColors.TextSecondary,
-                fontSize = 12.sp
+                text = review.authorName,
+                color = FitPulseColors.SecondaryContainer,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "${workout.durationMinutes} ${if (isUkrainian) "хв" else "min"}",
-                    color = FitPulseColors.TextSecondary,
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace
-                )
-                Text(
-                    text = "${workout.calories} ${if (isUkrainian) "ккал" else "kcal"}",
-                    color = FitPulseColors.PrimaryContainer,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
-                )
-            }
+            Text(
+                text = if (isUkrainian) {
+                    "Коментарів: ${review.commentsCount}"
+                } else {
+                    "Comments: ${review.commentsCount}"
+                },
+                color = FitPulseColors.TextTertiary,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace
+            )
         }
     }
 }
 
 @Composable
-private fun WorkoutDetailPane(
-    workout: Workout,
+private fun RatingBadge(rating: Int) {
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(FitPulseColors.SurfaceContainerHighest)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(
+            imageVector = FitPulseIcons.Star,
+            contentDescription = null,
+            tint = FitPulseColors.PrimaryContainer,
+            modifier = Modifier.size(13.dp)
+        )
+        Text(
+            text = "$rating/5",
+            color = FitPulseColors.PrimaryContainer,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace
+        )
+    }
+}
+
+@Composable
+private fun ReviewDetailPane(
+    review: Review,
     isUkrainian: Boolean,
-    isBooked: Boolean,
     showBackButton: Boolean,
     onBackClick: () -> Unit,
-    onToggleBooking: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -720,52 +648,48 @@ private fun WorkoutDetailPane(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(FitPulseColors.SurfaceContainerHigh)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = categoryIcon(workout.category),
-                        contentDescription = null,
-                        tint = FitPulseColors.PrimaryContainer,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = if (isUkrainian) workout.category.labelUa.uppercase() else workout.category.labelEn.uppercase(),
-                        color = FitPulseColors.PrimaryContainer,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 0.8.sp
-                    )
-                }
-
                 Text(
-                    text = workout.hall,
+                    text = "PRODUCT #${review.productId}",
                     color = FitPulseColors.SecondaryContainer,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.8.sp
                 )
+
+                RatingBadge(rating = review.rating)
             }
 
             Text(
-                text = if (isUkrainian) workout.titleUa else workout.titleEn,
+                text = review.productName,
                 color = Color.White,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 lineHeight = 30.sp
             )
 
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(5) { starIndex ->
+                    Icon(
+                        imageVector = FitPulseIcons.Star,
+                        contentDescription = null,
+                        tint = if (starIndex < review.rating) {
+                            FitPulseColors.PrimaryContainer
+                        } else {
+                            FitPulseColors.SurfaceContainerHighest
+                        },
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
             Text(
-                text = if (isUkrainian) workout.descriptionUa else workout.descriptionEn,
-                color = FitPulseColors.TextSecondary,
-                fontSize = 14.sp,
-                lineHeight = 21.sp
+                text = review.text.ifBlank {
+                    if (isUkrainian) "Без текстового коментаря." else "No text comment provided."
+                },
+                color = FitPulseColors.TextPrimary,
+                fontSize = 15.sp,
+                lineHeight = 23.sp
             )
         }
 
@@ -774,21 +698,21 @@ private fun WorkoutDetailPane(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             MetricTile(
-                label = if (isUkrainian) "ЧАС" else "TIME",
-                value = workout.startTime,
-                accent = Color.White,
-                modifier = Modifier.weight(1f)
-            )
-            MetricTile(
-                label = if (isUkrainian) "ТРИВАЛІСТЬ" else "DURATION",
-                value = "${workout.durationMinutes} ${if (isUkrainian) "хв" else "min"}",
-                accent = Color.White,
-                modifier = Modifier.weight(1f)
-            )
-            MetricTile(
-                label = if (isUkrainian) "КАЛОРІЇ" else "CALORIES",
-                value = "${workout.calories} ${if (isUkrainian) "ккал" else "kcal"}",
+                label = if (isUkrainian) "РЕЙТИНГ" else "RATING",
+                value = "${review.rating} / 5",
                 accent = FitPulseColors.PrimaryContainer,
+                modifier = Modifier.weight(1f)
+            )
+            MetricTile(
+                label = if (isUkrainian) "КОМЕНТАРІ" else "COMMENTS",
+                value = "${review.commentsCount}",
+                accent = Color.White,
+                modifier = Modifier.weight(1f)
+            )
+            MetricTile(
+                label = if (isUkrainian) "ВЕРСІЯ" else "VERSION",
+                value = "v${review.version}",
+                accent = FitPulseColors.SecondaryContainer,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -802,70 +726,19 @@ private fun WorkoutDetailPane(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             DetailInfoRow(
-                label = if (isUkrainian) "Тренер" else "Trainer",
-                value = workout.trainerName
+                label = if (isUkrainian) "Автор" else "Author",
+                value = review.authorName
             )
             DetailInfoRow(
-                label = if (isUkrainian) "Пульсова зона" else "Target BPM",
-                value = workout.targetBpmZone,
+                label = "ID",
+                value = review.id,
+                valueColor = FitPulseColors.TextSecondary
+            )
+            DetailInfoRow(
+                label = if (isUkrainian) "ID продукту" else "Product ID",
+                value = "#${review.productId}",
                 valueColor = FitPulseColors.PrimaryContainer
             )
-            DetailInfoRow(
-                label = if (isUkrainian) "Рівень складності" else "Difficulty",
-                value = if (isUkrainian) workout.difficultyUa else workout.difficultyEn
-            )
-            DetailInfoRow(
-                label = if (isUkrainian) "Вільні місця" else "Spots left",
-                value = "${workout.spotsLeft} / ${workout.maxSpots}",
-                valueColor = FitPulseColors.SecondaryContainer
-            )
-            DetailInfoRow(
-                label = if (isUkrainian) "Інвентар" else "Equipment",
-                value = if (isUkrainian) workout.equipmentUa else workout.equipmentEn
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .clip(RoundedCornerShape(27.dp))
-                .background(
-                    if (isBooked) FitPulseColors.SurfaceContainerHigh else FitPulseColors.PrimaryContainer
-                )
-                .border(
-                    BorderStroke(
-                        1.dp,
-                        if (isBooked) FitPulseColors.PrimaryContainer else Color.Transparent
-                    ),
-                    RoundedCornerShape(27.dp)
-                )
-                .clickable { onToggleBooking() },
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (isBooked) {
-                    Icon(
-                        imageVector = FitPulseIcons.Check,
-                        contentDescription = null,
-                        tint = FitPulseColors.PrimaryContainer,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Text(
-                    text = if (isBooked) {
-                        if (isUkrainian) "Записано • Скасувати" else "Booked • Cancel"
-                    } else {
-                        if (isUkrainian) "Записатися на тренування" else "Book this workout"
-                    },
-                    color = if (isBooked) FitPulseColors.PrimaryContainer else FitPulseColors.OnPrimaryFixed,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
         }
     }
 }
@@ -948,7 +821,7 @@ private fun EmptyDetailPlaceholder(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = FitPulseIcons.Dumbbell,
+                imageVector = FitPulseIcons.Star,
                 contentDescription = null,
                 tint = FitPulseColors.PrimaryContainer,
                 modifier = Modifier.size(30.dp)
@@ -958,7 +831,7 @@ private fun EmptyDetailPlaceholder(
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = if (isUkrainian) "Деталі тренування" else "Workout details",
+            text = if (isUkrainian) "Деталі відгуку" else "Review details",
             color = Color.White,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold
@@ -968,9 +841,9 @@ private fun EmptyDetailPlaceholder(
 
         Text(
             text = if (isUkrainian) {
-                "Оберіть будь-яке тренування зі списку ліворуч, щоб побачити опис, пульсову зону та записатися."
+                "Оберіть будь-який відгук зі списку ліворуч, щоб побачити повний текст, рейтинг та інформацію про автора."
             } else {
-                "Select any workout from the list on the left to inspect its telemetry zone, coach, and book a spot."
+                "Select any review from the list on the left to inspect its full text, rating, and author details."
             },
             color = FitPulseColors.TextSecondary,
             fontSize = 13.sp,
@@ -978,6 +851,57 @@ private fun EmptyDetailPlaceholder(
             lineHeight = 20.sp,
             modifier = Modifier.widthIn(max = 360.dp)
         )
+    }
+}
+
+@Composable
+private fun EmptyListState(
+    isUkrainian: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(FitPulseColors.SurfaceCard)
+            .border(
+                BorderStroke(1.dp, FitPulseColors.SurfaceContainerHighest.copy(alpha = 0.6f)),
+                RoundedCornerShape(16.dp)
+            )
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = if (isUkrainian) "Список відгуків порожній" else "No reviews yet",
+            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = if (isUkrainian) {
+                "Додайте відгуки через Reviews.WebApi (POST /api/reviews) і натисніть «Оновити»."
+            } else {
+                "Add reviews via Reviews.WebApi (POST /api/reviews) and tap Refresh."
+            },
+            color = FitPulseColors.TextSecondary,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center
+        )
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(FitPulseColors.PrimaryContainer)
+                .clickable { onRefresh() }
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = if (isUkrainian) "Оновити" else "Refresh",
+                color = FitPulseColors.OnPrimaryFixed,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
@@ -1024,14 +948,4 @@ private fun ErrorStateBlock(
             )
         }
     }
-}
-
-private fun categoryIcon(category: WorkoutCategory): ImageVector = when (category) {
-    WorkoutCategory.HIIT -> FitPulseIcons.Bolt
-    WorkoutCategory.STRENGTH -> FitPulseIcons.Dumbbell
-    WorkoutCategory.CARDIO -> FitPulseIcons.Fire
-    WorkoutCategory.SWIMMING -> FitPulseIcons.Pool
-    WorkoutCategory.YOGA -> FitPulseIcons.Spa
-    WorkoutCategory.CROSSFIT -> FitPulseIcons.Speedometer
-    WorkoutCategory.RECOVERY -> FitPulseIcons.VitalSigns
 }

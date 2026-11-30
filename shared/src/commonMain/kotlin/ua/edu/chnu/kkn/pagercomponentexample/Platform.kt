@@ -15,3 +15,5 @@ expect fun createKSafe(): KSafe
 expect fun createPlatformHttpClient(block: HttpClientConfig<*>.() -> Unit): HttpClient
 
 expect fun getAuthApiBaseUrl(): String
+
+expect fun getReviewsApiBaseUrl(): String

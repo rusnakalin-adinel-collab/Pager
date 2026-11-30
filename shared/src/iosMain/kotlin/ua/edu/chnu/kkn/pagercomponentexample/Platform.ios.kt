@@ -16,6 +16,8 @@ actual fun createKSafe(): KSafe = KSafe()
 
 actual fun getAuthApiBaseUrl(): String = "https://localhost:56776"
 
+actual fun getReviewsApiBaseUrl(): String = "https://localhost:7280"
+
 actual fun createPlatformHttpClient(block: HttpClientConfig<*>.() -> Unit): HttpClient {
     return HttpClient(Darwin, block)
 }

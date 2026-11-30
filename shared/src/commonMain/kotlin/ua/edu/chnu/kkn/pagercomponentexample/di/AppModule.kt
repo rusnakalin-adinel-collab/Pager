@@ -12,18 +12,18 @@ import org.koin.dsl.module
 import ua.edu.chnu.kkn.pagercomponentexample.createKSafe
 import ua.edu.chnu.kkn.pagercomponentexample.data.local.KSafeTokenStorage
 import ua.edu.chnu.kkn.pagercomponentexample.data.local.TokenStorage
-import ua.edu.chnu.kkn.pagercomponentexample.data.remote.FakeWorkoutApiService
 import ua.edu.chnu.kkn.pagercomponentexample.data.remote.HttpClientFactory
-import ua.edu.chnu.kkn.pagercomponentexample.data.remote.WorkoutApiService
 import ua.edu.chnu.kkn.pagercomponentexample.data.remote.auth.AuthApiService
 import ua.edu.chnu.kkn.pagercomponentexample.data.remote.auth.KtorAuthApiService
+import ua.edu.chnu.kkn.pagercomponentexample.data.remote.reviews.KtorReviewApiService
+import ua.edu.chnu.kkn.pagercomponentexample.data.remote.reviews.ReviewApiService
 import ua.edu.chnu.kkn.pagercomponentexample.data.repository.AuthRepositoryImpl
+import ua.edu.chnu.kkn.pagercomponentexample.data.repository.ReviewRepositoryImpl
 import ua.edu.chnu.kkn.pagercomponentexample.data.repository.SettingsRepository
 import ua.edu.chnu.kkn.pagercomponentexample.data.repository.SettingsRepositoryImpl
-import ua.edu.chnu.kkn.pagercomponentexample.data.repository.WorkoutRepositoryImpl
 import ua.edu.chnu.kkn.pagercomponentexample.domain.repository.AuthRepository
-import ua.edu.chnu.kkn.pagercomponentexample.domain.repository.WorkoutRepository
-import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.GetWorkoutsPageUseCase
+import ua.edu.chnu.kkn.pagercomponentexample.domain.repository.ReviewRepository
+import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.GetReviewsPageUseCase
 import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.IsOnboardingCompletedUseCase
 import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.IsUserAuthorizedUseCase
 import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.LoginUseCase
@@ -31,6 +31,7 @@ import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.LogoutUseCase
 import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.RefreshTokenUseCase
 import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.SetOnboardingCompletedUseCase
 import ua.edu.chnu.kkn.pagercomponentexample.getAuthApiBaseUrl
+import ua.edu.chnu.kkn.pagercomponentexample.getReviewsApiBaseUrl
 import ua.edu.chnu.kkn.pagercomponentexample.ui.auth.AuthViewModel
 import ua.edu.chnu.kkn.pagercomponentexample.ui.home.HomeViewModel
 import ua.edu.chnu.kkn.pagercomponentexample.ui.main.MainViewModel
@@ -61,8 +62,13 @@ val appModule: Module = module {
     }
 
     single<AuthRepository> { AuthRepositoryImpl(get(), get()) }
-    single<WorkoutApiService> { FakeWorkoutApiService() }
-    single<WorkoutRepository> { WorkoutRepositoryImpl(get()) }
+    single<ReviewApiService> {
+        KtorReviewApiService(
+            httpClient = get(AuthorizedHttpClientQualifier),
+            baseUrl = getReviewsApiBaseUrl()
+        )
+    }
+    single<ReviewRepository> { ReviewRepositoryImpl(get()) }
 
     factory { IsOnboardingCompletedUseCase(get()) }
     factory { SetOnboardingCompletedUseCase(get()) }
@@ -70,7 +76,7 @@ val appModule: Module = module {
     factory { RefreshTokenUseCase(get()) }
     factory { LogoutUseCase(get()) }
     factory { IsUserAuthorizedUseCase(get()) }
-    factory { GetWorkoutsPageUseCase(get()) }
+    factory { GetReviewsPageUseCase(get()) }
 
     viewModel { OnboardingViewModel(get(), get()) }
     viewModel { AuthViewModel(get(), get()) }

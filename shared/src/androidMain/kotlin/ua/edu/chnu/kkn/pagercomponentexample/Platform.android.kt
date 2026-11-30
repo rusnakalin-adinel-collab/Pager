@@ -30,6 +30,8 @@ actual fun createKSafe(): KSafe = KSafe(AndroidPlatformContext.applicationContex
 
 actual fun getAuthApiBaseUrl(): String = "https://10.0.2.2:56776"
 
+actual fun getReviewsApiBaseUrl(): String = "https://10.0.2.2:7280"
+
 actual fun createPlatformHttpClient(block: HttpClientConfig<*>.() -> Unit): HttpClient {
     val trustAllCerts = arrayOf<TrustManager>(
         object : X509TrustManager {

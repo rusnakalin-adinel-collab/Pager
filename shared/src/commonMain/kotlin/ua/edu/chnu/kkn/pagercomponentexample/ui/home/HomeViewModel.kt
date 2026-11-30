@@ -16,12 +16,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import ua.edu.chnu.kkn.pagercomponentexample.data.repository.SettingsRepository
-import ua.edu.chnu.kkn.pagercomponentexample.domain.model.Workout
-import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.GetWorkoutsPageUseCase
+import ua.edu.chnu.kkn.pagercomponentexample.domain.model.Review
+import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.GetReviewsPageUseCase
 import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.LogoutUseCase
 
 class HomeViewModel(
-    private val getWorkoutsPageUseCase: GetWorkoutsPageUseCase,
+    private val getReviewsPageUseCase: GetReviewsPageUseCase,
     private val settingsRepository: SettingsRepository,
     private val logoutUseCase: LogoutUseCase
 ) : ViewModel() {
@@ -42,40 +42,19 @@ class HomeViewModel(
             initialLoadSize = INITIAL_LOAD_SIZE,
             enablePlaceholders = false
         ),
-        pagingSourceFactory = { WorkoutPagingSource(getWorkoutsPageUseCase) }
+        pagingSourceFactory = { ReviewPagingSource(getReviewsPageUseCase) }
     )
 
-    val workoutsFlow: Flow<PagingData<Workout>> = pager.flow.cachedIn(viewModelScope)
+    val reviewsFlow: Flow<PagingData<Review>> = pager.flow.cachedIn(viewModelScope)
 
     fun processIntent(intent: HomeIntent) {
         when (intent) {
-            is HomeIntent.SelectWorkout -> {
-                _state.update { it.copy(selectedWorkout = intent.workout) }
+            is HomeIntent.SelectReview -> {
+                _state.update { it.copy(selectedReview = intent.review) }
             }
 
             is HomeIntent.ClearSelection -> {
-                _state.update { it.copy(selectedWorkout = null) }
-            }
-
-            is HomeIntent.ToggleBooking -> {
-                val isCurrentlyBooked = intent.workoutId in _state.value.bookedWorkoutIds
-                _state.update { current ->
-                    val updated = if (isCurrentlyBooked) {
-                        current.bookedWorkoutIds - intent.workoutId
-                    } else {
-                        current.bookedWorkoutIds + intent.workoutId
-                    }
-                    current.copy(bookedWorkoutIds = updated)
-                }
-                viewModelScope.launch {
-                    val isUa = _state.value.isUkrainian
-                    val msg = if (isCurrentlyBooked) {
-                        if (isUa) "Запис скасовано" else "Booking cancelled"
-                    } else {
-                        if (isUa) "Місце успішно заброньовано!" else "Spot booked successfully!"
-                    }
-                    _effect.emit(HomeEffect.ShowToast(msg))
-                }
+                _state.update { it.copy(selectedReview = null) }
             }
 
             is HomeIntent.ToggleLanguage -> {
