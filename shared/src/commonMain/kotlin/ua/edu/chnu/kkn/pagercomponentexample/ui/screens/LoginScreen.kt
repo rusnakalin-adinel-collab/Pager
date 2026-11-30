@@ -37,6 +37,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
@@ -90,63 +94,71 @@ fun LoginScreen(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsState()
-    var toastMessage by remember { mutableStateOf<String?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    var isSnackbarError by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
                 is AuthEffect.NavigateBack -> onNavigateBack()
                 is AuthEffect.NavigateToHome -> onLoginSuccess()
-                is AuthEffect.ShowToast -> {
-                    toastMessage = effect.message
+                is AuthEffect.ShowSnackbar -> {
+                    isSnackbarError = effect.isError
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(
+                        message = effect.message,
+                        duration = SnackbarDuration.Short
+                    )
                 }
             }
         }
     }
 
-    LaunchedEffect(toastMessage) {
-        if (toastMessage != null) {
-            delay(3000)
-            toastMessage = null
-        }
-    }
-
-    // WindowSizeClass для адаптивної розмітки
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val widthClass = windowSizeClass.windowWidthSizeClass
     val isExpanded = widthClass == WindowWidthSizeClass.EXPANDED
     val isMedium = widthClass == WindowWidthSizeClass.MEDIUM
 
-    when {
-        // Expanded (планшет горизонтально ≥840dp, десктоп): двоколонковий layout
-        isExpanded -> LoginExpandedLayout(
-            state = state,
-            onIntent = viewModel::processIntent,
-            toastMessage = toastMessage,
-            modifier = modifier
-        )
+    Box(modifier = modifier.fillMaxSize()) {
+        when {
+            isExpanded -> LoginExpandedLayout(
+                state = state,
+                onIntent = viewModel::processIntent,
+                toastMessage = null,
+                modifier = Modifier.fillMaxSize()
+            )
 
-        // Medium (≥600dp): контент обмежений та центрований
-        isMedium -> LoginMediumLayout(
-            state = state,
-            onIntent = viewModel::processIntent,
-            toastMessage = toastMessage,
-            modifier = modifier
-        )
+            isMedium -> LoginMediumLayout(
+                state = state,
+                onIntent = viewModel::processIntent,
+                toastMessage = null,
+                modifier = Modifier.fillMaxSize()
+            )
 
-        // Compact (< 600dp): стандартний повноекранний layout
-        else -> LoginScreenContent(
-            state = state,
-            onIntent = viewModel::processIntent,
-            toastMessage = toastMessage,
-            modifier = modifier
-        )
+            else -> LoginScreenContent(
+                state = state,
+                onIntent = viewModel::processIntent,
+                toastMessage = null,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        ) { data ->
+            Snackbar(
+                snackbarData = data,
+                containerColor = if (isSnackbarError) FitPulseColors.ErrorContainer else FitPulseColors.SurfaceContainerHighest,
+                contentColor = if (isSnackbarError) FitPulseColors.OnErrorContainer else FitPulseColors.TextPrimary,
+                shape = RoundedCornerShape(12.dp)
+            )
+        }
     }
 }
 
-// ─────────────────────────────────────────────────────────
-// Medium Layout — контент обмежений 560dp, центрований (600–840dp)
-// ─────────────────────────────────────────────────────────
 @Composable
 fun LoginMediumLayout(
     state: AuthState,
@@ -169,9 +181,6 @@ fun LoginMediumLayout(
     }
 }
 
-// ─────────────────────────────────────────────────────────
-// Expanded Layout — два стовпці: ліворуч мотиваційна панель, праворуч форма (≥840dp)
-// ─────────────────────────────────────────────────────────
 @Composable
 fun LoginExpandedLayout(
     state: AuthState,
@@ -184,7 +193,6 @@ fun LoginExpandedLayout(
             .fillMaxSize()
             .background(FitPulseColors.Background)
     ) {
-        // ═══ Ліва колонка: мотиваційна панель (45%) ═══
         LoginBrandPanel(
             isUkrainian = state.isUkrainian,
             modifier = Modifier
@@ -192,7 +200,6 @@ fun LoginExpandedLayout(
                 .weight(0.45f)
         )
 
-        // Вертикальний роздільник
         Box(
             modifier = Modifier
                 .fillMaxHeight()
@@ -200,7 +207,6 @@ fun LoginExpandedLayout(
                 .background(FitPulseColors.SurfaceContainerHighest.copy(alpha = 0.4f))
         )
 
-        // ═══ Права колонка: форма логіну (55%) ═══
         Box(
             modifier = Modifier
                 .fillMaxHeight()
@@ -219,9 +225,6 @@ fun LoginExpandedLayout(
     }
 }
 
-// ─────────────────────────────────────────────────────────
-// Мотиваційна бренд-панель (ліва частина Expanded layout)
-// ─────────────────────────────────────────────────────────
 @Composable
 private fun LoginBrandPanel(
     isUkrainian: Boolean,

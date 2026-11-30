@@ -18,10 +18,12 @@ import kotlinx.coroutines.launch
 import ua.edu.chnu.kkn.pagercomponentexample.data.repository.SettingsRepository
 import ua.edu.chnu.kkn.pagercomponentexample.domain.model.Workout
 import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.GetWorkoutsPageUseCase
+import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.LogoutUseCase
 
 class HomeViewModel(
     private val getWorkoutsPageUseCase: GetWorkoutsPageUseCase,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val logoutUseCase: LogoutUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -83,6 +85,7 @@ class HomeViewModel(
 
             is HomeIntent.LogoutClicked -> {
                 viewModelScope.launch {
+                    logoutUseCase()
                     _effect.emit(HomeEffect.NavigateToAuth)
                 }
             }

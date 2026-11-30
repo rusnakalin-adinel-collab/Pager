@@ -10,10 +10,13 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import ua.edu.chnu.kkn.pagercomponentexample.data.remote.auth.AuthApiException
 import ua.edu.chnu.kkn.pagercomponentexample.data.repository.SettingsRepository
+import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.LoginUseCase
 
 class AuthViewModel(
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val loginUseCase: LoginUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -70,7 +73,7 @@ class AuthViewModel(
                     } else {
                         "Google login initiated"
                     }
-                    _effect.emit(AuthEffect.ShowToast(msg))
+                    _effect.emit(AuthEffect.ShowSnackbar(msg))
                 }
             }
 
@@ -81,7 +84,7 @@ class AuthViewModel(
                     } else {
                         "Password reset link sent"
                     }
-                    _effect.emit(AuthEffect.ShowToast(msg))
+                    _effect.emit(AuthEffect.ShowSnackbar(msg))
                 }
             }
 
@@ -106,9 +109,9 @@ class AuthViewModel(
         if (username.isBlank()) {
             hasError = true
             usernameError = if (isUa) {
-                "Введіть email, телефон або ID атлета"
+                "Введіть email або ім'я користувача"
             } else {
-                "Enter email, phone, or athlete ID"
+                "Enter email or username"
             }
         } else if (username.contains("@")) {
             val emailRegex = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$".toRegex()
@@ -116,26 +119,14 @@ class AuthViewModel(
                 hasError = true
                 usernameError = if (isUa) "Некоректний формат email" else "Invalid email format"
             }
-        } else if (username.startsWith("+") || username.all { it.isDigit() }) {
-            val digitsOnly = username.filter { it.isDigit() }
-            if (digitsOnly.length < 10) {
-                hasError = true
-                usernameError = if (isUa) "Номер телефону закороткий" else "Phone number is too short"
-            }
-        } else {
-            if (username.length < 3) {
-                hasError = true
-                usernameError = if (isUa) "ID атлета мін. 3 символи" else "Athlete ID min. 3 characters"
-            }
+        } else if (username.length < 3) {
+            hasError = true
+            usernameError = if (isUa) "Логін має містити мін. 3 символи" else "Username min. 3 characters"
         }
 
         if (password.isBlank()) {
             hasError = true
-            passwordError = if (isUa) {
-                "Введіть пароль"
-            } else {
-                "Enter password"
-            }
+            passwordError = if (isUa) "Введіть пароль" else "Enter password"
         } else if (password.length < 6) {
             hasError = true
             passwordError = if (isUa) {
@@ -164,15 +155,36 @@ class AuthViewModel(
         }
 
         viewModelScope.launch {
-            _state.update {
-                it.copy(
-                    isLoading = false,
-                    isSuccess = true
-                )
-            }
-            val successMsg = if (isUa) "Успішний вхід до системи!" else "Successfully logged in!"
-            _effect.emit(AuthEffect.ShowToast(successMsg))
-            _effect.emit(AuthEffect.NavigateToHome)
+            loginUseCase(usernameOrEmail = username, password = password)
+                .onSuccess {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            isSuccess = true
+                        )
+                    }
+                    _effect.emit(AuthEffect.NavigateToHome)
+                }
+                .onFailure { throwable ->
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            isSuccess = false
+                        )
+                    }
+                    val errorMsg = when (throwable) {
+                        is AuthApiException -> throwable.message
+                        else -> {
+                            val detail = throwable.message?.takeIf { it.isNotBlank() }
+                            if (isUa) {
+                                "Помилка з'єднання з сервером" + (detail?.let { ": $it" } ?: "")
+                            } else {
+                                "Connection error" + (detail?.let { ": $it" } ?: "")
+                            }
+                        }
+                    }
+                    _effect.emit(AuthEffect.ShowSnackbar(message = errorMsg, isError = true))
+                }
         }
     }
 }

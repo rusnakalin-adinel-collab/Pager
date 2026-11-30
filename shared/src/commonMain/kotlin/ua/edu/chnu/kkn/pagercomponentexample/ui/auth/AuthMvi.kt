@@ -28,5 +28,5 @@ data class AuthState(
 sealed interface AuthEffect {
     data object NavigateBack : AuthEffect
     data object NavigateToHome : AuthEffect
-    data class ShowToast(val message: String) : AuthEffect
+    data class ShowSnackbar(val message: String, val isError: Boolean = false) : AuthEffect
 }
