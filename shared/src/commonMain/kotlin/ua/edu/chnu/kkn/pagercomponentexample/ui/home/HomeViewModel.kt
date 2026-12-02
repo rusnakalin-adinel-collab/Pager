@@ -19,11 +19,19 @@ import ua.edu.chnu.kkn.pagercomponentexample.data.repository.SettingsRepository
 import ua.edu.chnu.kkn.pagercomponentexample.domain.model.Review
 import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.GetReviewsPageUseCase
 import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.LogoutUseCase
+import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.ObserveProductsWithReviewsUseCase
+import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.ObserveSavedReviewIdsUseCase
+import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.ObserveSavedReviewsUseCase
+import ua.edu.chnu.kkn.pagercomponentexample.domain.usecase.ToggleSaveReviewUseCase
 
 class HomeViewModel(
     private val getReviewsPageUseCase: GetReviewsPageUseCase,
     private val settingsRepository: SettingsRepository,
-    private val logoutUseCase: LogoutUseCase
+    private val logoutUseCase: LogoutUseCase,
+    private val observeSavedReviewIdsUseCase: ObserveSavedReviewIdsUseCase,
+    private val observeSavedReviewsUseCase: ObserveSavedReviewsUseCase,
+    private val observeProductsWithReviewsUseCase: ObserveProductsWithReviewsUseCase,
+    private val toggleSaveReviewUseCase: ToggleSaveReviewUseCase
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -47,14 +55,54 @@ class HomeViewModel(
 
     val reviewsFlow: Flow<PagingData<Review>> = pager.flow.cachedIn(viewModelScope)
 
+    init {
+        viewModelScope.launch {
+            observeSavedReviewIdsUseCase().collect { ids ->
+                _state.update { it.copy(savedReviewIds = ids) }
+            }
+        }
+        viewModelScope.launch {
+            observeSavedReviewsUseCase().collect { savedList ->
+                _state.update { it.copy(savedReviews = savedList) }
+            }
+        }
+        viewModelScope.launch {
+            observeProductsWithReviewsUseCase().collect { groups ->
+                _state.update { it.copy(savedProductGroups = groups) }
+            }
+        }
+    }
+
     fun processIntent(intent: HomeIntent) {
         when (intent) {
+            is HomeIntent.SelectTab -> {
+                _state.update {
+                    it.copy(
+                        selectedTab = intent.tab,
+                        selectedReview = null
+                    )
+                }
+            }
+
             is HomeIntent.SelectReview -> {
                 _state.update { it.copy(selectedReview = intent.review) }
             }
 
             is HomeIntent.ClearSelection -> {
                 _state.update { it.copy(selectedReview = null) }
+            }
+
+            is HomeIntent.ToggleSaveReview -> {
+                viewModelScope.launch {
+                    val isSavedNow = toggleSaveReviewUseCase(intent.review)
+                    val isUa = _state.value.isUkrainian
+                    val msg = if (isSavedNow) {
+                        if (isUa) "Збережено в базу даних" else "Saved to database"
+                    } else {
+                        if (isUa) "Видалено з бази даних" else "Removed from database"
+                    }
+                    _effect.emit(HomeEffect.ShowToast(msg))
+                }
             }
 
             is HomeIntent.ToggleLanguage -> {

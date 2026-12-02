@@ -19,18 +19,29 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,10 +59,14 @@ import androidx.paging.compose.itemKey
 import androidx.window.core.layout.WindowWidthSizeClass
 import ua.edu.chnu.kkn.pagercomponentexample.domain.model.Review
 import ua.edu.chnu.kkn.pagercomponentexample.theme.FitPulseColors
+import ua.edu.chnu.kkn.pagercomponentexample.ui.BookmarkFilled
+import ua.edu.chnu.kkn.pagercomponentexample.ui.BookmarkOutline
+import ua.edu.chnu.kkn.pagercomponentexample.ui.Cloud
 import ua.edu.chnu.kkn.pagercomponentexample.ui.FitPulseIcons
 import ua.edu.chnu.kkn.pagercomponentexample.ui.home.HomeEffect
 import ua.edu.chnu.kkn.pagercomponentexample.ui.home.HomeIntent
 import ua.edu.chnu.kkn.pagercomponentexample.ui.home.HomeState
+import ua.edu.chnu.kkn.pagercomponentexample.ui.home.HomeTab
 import ua.edu.chnu.kkn.pagercomponentexample.ui.home.HomeViewModel
 
 @Composable
@@ -62,12 +77,19 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val reviews = viewModel.reviewsFlow.collectAsLazyPagingItems()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
                 is HomeEffect.NavigateToAuth -> onNavigateToAuth()
-                is HomeEffect.ShowToast -> Unit
+                is HomeEffect.ShowToast -> {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(
+                        message = effect.message,
+                        duration = SnackbarDuration.Short
+                    )
+                }
             }
         }
     }
@@ -77,47 +99,143 @@ fun HomeScreen(
     val isExpanded = widthClass == WindowWidthSizeClass.EXPANDED
     val isMedium = widthClass == WindowWidthSizeClass.MEDIUM
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(FitPulseColors.Background)
-    ) {
-        HomeTopBar(
-            isUkrainian = state.isUkrainian,
-            onRefreshClick = { reviews.refresh() },
-            onLanguageToggle = { viewModel.processIntent(HomeIntent.ToggleLanguage(it)) },
-            onLogoutClick = { viewModel.processIntent(HomeIntent.LogoutClicked) }
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(FitPulseColors.SurfaceContainerHighest.copy(alpha = 0.4f))
-        )
-
-        if (isExpanded) {
-            HomeListDetailExpandedLayout(
-                reviews = reviews,
-                state = state,
-                onIntent = viewModel::processIntent,
-                modifier = Modifier.weight(1f)
-            )
-        } else {
-            HomeListDetailSinglePaneLayout(
-                reviews = reviews,
-                state = state,
-                isMedium = isMedium,
-                onIntent = viewModel::processIntent,
-                modifier = Modifier.weight(1f)
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = FitPulseColors.Background,
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = FitPulseColors.SurfaceContainerHighest,
+                    contentColor = FitPulseColors.TextPrimary,
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+        },
+        bottomBar = {
+            HomeBottomNavigationBar(
+                selectedTab = state.selectedTab,
+                savedCount = state.savedReviews.size,
+                isUkrainian = state.isUkrainian,
+                onSelectTab = { viewModel.processIntent(HomeIntent.SelectTab(it)) }
             )
         }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(FitPulseColors.Background)
+        ) {
+            HomeTopBar(
+                isUkrainian = state.isUkrainian,
+                showRefresh = state.selectedTab == HomeTab.NETWORK,
+                onRefreshClick = { reviews.refresh() },
+                onLanguageToggle = { viewModel.processIntent(HomeIntent.ToggleLanguage(it)) },
+                onLogoutClick = { viewModel.processIntent(HomeIntent.LogoutClicked) }
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(FitPulseColors.SurfaceContainerHighest.copy(alpha = 0.4f))
+            )
+
+            if (isExpanded) {
+                HomeListDetailExpandedLayout(
+                    reviews = reviews,
+                    state = state,
+                    onIntent = viewModel::processIntent,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                HomeListDetailSinglePaneLayout(
+                    reviews = reviews,
+                    state = state,
+                    isMedium = isMedium,
+                    onIntent = viewModel::processIntent,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeBottomNavigationBar(
+    selectedTab: HomeTab,
+    savedCount: Int,
+    isUkrainian: Boolean,
+    onSelectTab: (HomeTab) -> Unit
+) {
+    NavigationBar(
+        containerColor = FitPulseColors.SurfaceContainer,
+        contentColor = FitPulseColors.TextPrimary
+    ) {
+        NavigationBarItem(
+            selected = selectedTab == HomeTab.NETWORK,
+            onClick = { onSelectTab(HomeTab.NETWORK) },
+            icon = {
+                Icon(
+                    imageVector = FitPulseIcons.Cloud,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp)
+                )
+            },
+            label = {
+                Text(
+                    text = if (isUkrainian) "Мережа (API)" else "Network (API)",
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            },
+            colors = NavigationBarItemDefaults.colors(
+                selectedIconColor = FitPulseColors.OnPrimaryFixed,
+                selectedTextColor = FitPulseColors.PrimaryContainer,
+                indicatorColor = FitPulseColors.PrimaryContainer,
+                unselectedIconColor = FitPulseColors.TextSecondary,
+                unselectedTextColor = FitPulseColors.TextSecondary
+            )
+        )
+
+        NavigationBarItem(
+            selected = selectedTab == HomeTab.SAVED,
+            onClick = { onSelectTab(HomeTab.SAVED) },
+            icon = {
+                Icon(
+                    imageVector = if (selectedTab == HomeTab.SAVED) {
+                        FitPulseIcons.BookmarkFilled
+                    } else {
+                        FitPulseIcons.BookmarkOutline
+                    },
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp)
+                )
+            },
+            label = {
+                val baseLabel = if (isUkrainian) "Збережені (SQL)" else "Saved (SQL)"
+                Text(
+                    text = if (savedCount > 0) "$baseLabel • $savedCount" else baseLabel,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            },
+            colors = NavigationBarItemDefaults.colors(
+                selectedIconColor = FitPulseColors.OnPrimaryFixed,
+                selectedTextColor = FitPulseColors.PrimaryContainer,
+                indicatorColor = FitPulseColors.PrimaryContainer,
+                unselectedIconColor = FitPulseColors.TextSecondary,
+                unselectedTextColor = FitPulseColors.TextSecondary
+            )
+        )
     }
 }
 
 @Composable
 private fun HomeTopBar(
     isUkrainian: Boolean,
+    showRefresh: Boolean,
     onRefreshClick: () -> Unit,
     onLanguageToggle: (Boolean) -> Unit,
     onLogoutClick: () -> Unit
@@ -167,21 +285,23 @@ private fun HomeTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(FitPulseColors.SurfaceContainerHigh)
-                    .clickable { onRefreshClick() }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = if (isUkrainian) "Оновити" else "Refresh",
-                    color = FitPulseColors.PrimaryContainer,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
-                )
+            if (showRefresh) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(FitPulseColors.SurfaceContainerHigh)
+                        .clickable { onRefreshClick() }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (isUkrainian) "Оновити" else "Refresh",
+                        color = FitPulseColors.PrimaryContainer,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
             }
 
             Row(
@@ -251,15 +371,33 @@ private fun HomeListDetailExpandedLayout(
     modifier: Modifier = Modifier
 ) {
     Row(modifier = modifier.fillMaxSize()) {
-        ReviewListPane(
-            reviews = reviews,
-            selectedReviewId = state.selectedReview?.id,
-            isUkrainian = state.isUkrainian,
-            onReviewClick = { onIntent(HomeIntent.SelectReview(it)) },
-            modifier = Modifier
-                .fillMaxHeight()
-                .weight(0.42f)
-        )
+        when (state.selectedTab) {
+            HomeTab.NETWORK -> {
+                NetworkReviewListPane(
+                    reviews = reviews,
+                    selectedReviewId = state.selectedReview?.id,
+                    savedReviewIds = state.savedReviewIds,
+                    isUkrainian = state.isUkrainian,
+                    onReviewClick = { onIntent(HomeIntent.SelectReview(it)) },
+                    onToggleSave = { onIntent(HomeIntent.ToggleSaveReview(it)) },
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .weight(0.42f)
+                )
+            }
+
+            HomeTab.SAVED -> {
+                SavedReviewListPane(
+                    state = state,
+                    selectedReviewId = state.selectedReview?.id,
+                    onReviewClick = { onIntent(HomeIntent.SelectReview(it)) },
+                    onToggleSave = { onIntent(HomeIntent.ToggleSaveReview(it)) },
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .weight(0.42f)
+                )
+            }
+        }
 
         Box(
             modifier = Modifier
@@ -277,9 +415,11 @@ private fun HomeListDetailExpandedLayout(
             if (selected != null) {
                 ReviewDetailPane(
                     review = selected,
+                    isSaved = selected.id in state.savedReviewIds,
                     isUkrainian = state.isUkrainian,
                     showBackButton = false,
-                    onBackClick = {}
+                    onBackClick = {},
+                    onToggleSave = { onIntent(HomeIntent.ToggleSaveReview(selected)) }
                 )
             } else {
                 EmptyDetailPlaceholder(isUkrainian = state.isUkrainian)
@@ -310,29 +450,49 @@ private fun HomeListDetailSinglePaneLayout(
         if (selected != null) {
             ReviewDetailPane(
                 review = selected,
+                isSaved = selected.id in state.savedReviewIds,
                 isUkrainian = state.isUkrainian,
                 showBackButton = true,
                 onBackClick = { onIntent(HomeIntent.ClearSelection) },
+                onToggleSave = { onIntent(HomeIntent.ToggleSaveReview(selected)) },
                 modifier = paneModifier
             )
         } else {
-            ReviewListPane(
-                reviews = reviews,
-                selectedReviewId = null,
-                isUkrainian = state.isUkrainian,
-                onReviewClick = { onIntent(HomeIntent.SelectReview(it)) },
-                modifier = paneModifier
-            )
+            when (state.selectedTab) {
+                HomeTab.NETWORK -> {
+                    NetworkReviewListPane(
+                        reviews = reviews,
+                        selectedReviewId = null,
+                        savedReviewIds = state.savedReviewIds,
+                        isUkrainian = state.isUkrainian,
+                        onReviewClick = { onIntent(HomeIntent.SelectReview(it)) },
+                        onToggleSave = { onIntent(HomeIntent.ToggleSaveReview(it)) },
+                        modifier = paneModifier
+                    )
+                }
+
+                HomeTab.SAVED -> {
+                    SavedReviewListPane(
+                        state = state,
+                        selectedReviewId = null,
+                        onReviewClick = { onIntent(HomeIntent.SelectReview(it)) },
+                        onToggleSave = { onIntent(HomeIntent.ToggleSaveReview(it)) },
+                        modifier = paneModifier
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ReviewListPane(
+private fun NetworkReviewListPane(
     reviews: LazyPagingItems<Review>,
     selectedReviewId: String?,
+    savedReviewIds: Set<String>,
     isUkrainian: Boolean,
     onReviewClick: (Review) -> Unit,
+    onToggleSave: (Review) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val refreshState = reviews.loadState.refresh
@@ -388,7 +548,7 @@ private fun ReviewListPane(
                         item(key = "header_banner") {
                             Column(modifier = Modifier.padding(bottom = 4.dp)) {
                                 Text(
-                                    text = if (isUkrainian) "ВІДГУКИ FITPULSE • API" else "FITPULSE REVIEWS • API",
+                                    text = if (isUkrainian) "ВІДГУКИ FITPULSE • HTTP API" else "FITPULSE REVIEWS • HTTP API",
                                     color = FitPulseColors.PrimaryContainer,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
@@ -398,9 +558,9 @@ private fun ReviewListPane(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = if (isUkrainian) {
-                                        "Оберіть відгук для перегляду деталей"
+                                        "Натисніть на закладку, щоб зберегти відгук локально в Room"
                                     } else {
-                                        "Select a review to inspect details"
+                                        "Tap the bookmark icon to save a review locally in Room"
                                     },
                                     color = FitPulseColors.TextSecondary,
                                     fontSize = 13.sp
@@ -418,7 +578,9 @@ private fun ReviewListPane(
                                     review = review,
                                     isUkrainian = isUkrainian,
                                     isSelected = review.id == selectedReviewId,
-                                    onClick = { onReviewClick(review) }
+                                    isSaved = review.id in savedReviewIds,
+                                    onClick = { onReviewClick(review) },
+                                    onToggleSave = { onToggleSave(review) }
                                 )
                             }
                         }
@@ -482,11 +644,108 @@ private fun ReviewListPane(
 }
 
 @Composable
+private fun SavedReviewListPane(
+    state: HomeState,
+    selectedReviewId: String?,
+    onReviewClick: (Review) -> Unit,
+    onToggleSave: (Review) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isUkrainian = state.isUkrainian
+    Box(modifier = modifier.fillMaxSize()) {
+        if (state.savedReviews.isEmpty()) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(24.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(FitPulseColors.SurfaceCard)
+                    .border(
+                        BorderStroke(1.dp, FitPulseColors.SurfaceContainerHighest.copy(alpha = 0.6f)),
+                        RoundedCornerShape(16.dp)
+                    )
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = FitPulseIcons.BookmarkOutline,
+                    contentDescription = null,
+                    tint = FitPulseColors.PrimaryContainer,
+                    modifier = Modifier.size(36.dp)
+                )
+                Text(
+                    text = if (isUkrainian) "Немає збережених відгуків" else "No saved reviews yet",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (isUkrainian) {
+                        "Перейдіть на вкладку «Мережа» і натисніть іконку закладки на будь-якому відгуку, щоб зберегти його в SQLite (Room 3)."
+                    } else {
+                        "Go to the Network tab and tap the bookmark icon on any review to persist it in SQLite (Room 3)."
+                    },
+                    color = FitPulseColors.TextSecondary,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item(key = "saved_header") {
+                    Column(modifier = Modifier.padding(bottom = 4.dp)) {
+                        Text(
+                            text = if (isUkrainian) "ЗБЕРЕЖЕНІ ВІДГУКИ • ROOM 3 SQL" else "SAVED REVIEWS • ROOM 3 SQL",
+                            color = FitPulseColors.PrimaryContainer,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 1.2.sp
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (isUkrainian) {
+                                "Відгуків у БД: ${state.savedReviews.size} • Продуктів (1:N): ${state.savedProductGroups.size}"
+                            } else {
+                                "Reviews in DB: ${state.savedReviews.size} • Products (1:N): ${state.savedProductGroups.size}"
+                            },
+                            color = FitPulseColors.TextSecondary,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+
+                items(
+                    items = state.savedReviews,
+                    key = { it.review.id }
+                ) { savedItem ->
+                    ReviewListItemCard(
+                        review = savedItem.review,
+                        isUkrainian = isUkrainian,
+                        isSelected = savedItem.review.id == selectedReviewId,
+                        isSaved = true,
+                        onClick = { onReviewClick(savedItem.review) },
+                        onToggleSave = { onToggleSave(savedItem.review) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ReviewListItemCard(
     review: Review,
     isUkrainian: Boolean,
     isSelected: Boolean,
-    onClick: () -> Unit
+    isSaved: Boolean,
+    onClick: () -> Unit,
+    onToggleSave: () -> Unit
 ) {
     val borderColor = if (isSelected) {
         FitPulseColors.PrimaryContainer
@@ -524,7 +783,32 @@ private fun ReviewListItemCard(
                 modifier = Modifier.weight(1f).padding(end = 8.dp)
             )
 
-            RatingBadge(rating = review.rating)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                RatingBadge(rating = review.rating)
+
+                IconButton(
+                    onClick = onToggleSave,
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isSaved) {
+                            FitPulseIcons.BookmarkFilled
+                        } else {
+                            FitPulseIcons.BookmarkOutline
+                        },
+                        contentDescription = if (isSaved) {
+                            if (isUkrainian) "Видалити зі збережених" else "Remove from saved"
+                        } else {
+                            if (isUkrainian) "Зберегти в БД" else "Save to DB"
+                        },
+                        tint = if (isSaved) FitPulseColors.PrimaryContainer else FitPulseColors.TextSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
 
         if (review.text.isNotBlank()) {
@@ -594,9 +878,11 @@ private fun RatingBadge(rating: Int) {
 @Composable
 private fun ReviewDetailPane(
     review: Review,
+    isSaved: Boolean,
     isUkrainian: Boolean,
     showBackButton: Boolean,
     onBackClick: () -> Unit,
+    onToggleSave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -739,6 +1025,44 @@ private fun ReviewDetailPane(
                 value = "#${review.productId}",
                 valueColor = FitPulseColors.PrimaryContainer
             )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(
+                    if (isSaved) FitPulseColors.SurfaceContainerHigh else FitPulseColors.PrimaryContainer
+                )
+                .border(
+                    BorderStroke(1.dp, if (isSaved) FitPulseColors.PrimaryContainer else Color.Transparent),
+                    RoundedCornerShape(26.dp)
+                )
+                .clickable { onToggleSave() },
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = if (isSaved) FitPulseIcons.BookmarkFilled else FitPulseIcons.BookmarkOutline,
+                    contentDescription = null,
+                    tint = if (isSaved) FitPulseColors.PrimaryContainer else FitPulseColors.OnPrimaryFixed,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    text = if (isSaved) {
+                        if (isUkrainian) "Збережено в БД • Видалити" else "Saved in DB • Remove"
+                    } else {
+                        if (isUkrainian) "Зберегти в базу даних" else "Save to database"
+                    },
+                    color = if (isSaved) FitPulseColors.PrimaryContainer else FitPulseColors.OnPrimaryFixed,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }

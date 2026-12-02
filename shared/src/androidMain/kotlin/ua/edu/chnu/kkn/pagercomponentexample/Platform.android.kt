@@ -2,10 +2,13 @@ package ua.edu.chnu.kkn.pagercomponentexample
 
 import android.content.Context
 import android.os.Build
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
 import eu.anifantakis.lib.ksafe.KSafe
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
+import ua.edu.chnu.kkn.pagercomponentexample.data.local.db.FitPulseDatabase
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLContext
@@ -31,6 +34,15 @@ actual fun createKSafe(): KSafe = KSafe(AndroidPlatformContext.applicationContex
 actual fun getAuthApiBaseUrl(): String = "https://10.0.2.2:56776"
 
 actual fun getReviewsApiBaseUrl(): String = "https://10.0.2.2:7280"
+
+actual fun getDatabaseBuilder(): RoomDatabase.Builder<FitPulseDatabase> {
+    val appContext = AndroidPlatformContext.applicationContext
+    val dbFile = appContext.getDatabasePath("fitpulse.db")
+    return Room.databaseBuilder<FitPulseDatabase>(
+        context = appContext,
+        name = dbFile.absolutePath
+    )
+}
 
 actual fun createPlatformHttpClient(block: HttpClientConfig<*>.() -> Unit): HttpClient {
     val trustAllCerts = arrayOf<TrustManager>(
