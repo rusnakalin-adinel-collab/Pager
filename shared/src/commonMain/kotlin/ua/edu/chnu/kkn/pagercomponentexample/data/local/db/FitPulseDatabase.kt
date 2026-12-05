@@ -1,5 +1,6 @@
 package ua.edu.chnu.kkn.pagercomponentexample.data.local.db
 
+import androidx.room3.AutoMigration
 import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
@@ -20,7 +21,10 @@ import ua.edu.chnu.kkn.pagercomponentexample.data.local.db.entity.ReviewMetadata
         ReviewEntity::class,
         ReviewMetadataEntity::class
     ],
-    version = 1
+    version = 2,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2)
+    ]
 )
 @ConstructedBy(FitPulseDatabaseConstructor::class)
 abstract class FitPulseDatabase : RoomDatabase() {

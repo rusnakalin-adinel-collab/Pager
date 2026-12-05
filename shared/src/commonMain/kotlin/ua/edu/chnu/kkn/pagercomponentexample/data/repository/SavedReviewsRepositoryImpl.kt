@@ -45,7 +45,7 @@ class SavedReviewsRepositoryImpl(
                             rating = entity.rating,
                             text = entity.text,
                             commentsCount = entity.commentsCount,
-                            version = 1
+                            version = entity.version
                         ),
                         savedOrder = meta?.savedOrder ?: 0L,
                         isFavorite = meta?.isFavorite ?: true,
@@ -73,7 +73,7 @@ class SavedReviewsRepositoryImpl(
                                 rating = entity.rating,
                                 text = entity.text,
                                 commentsCount = entity.commentsCount,
-                                version = 1
+                                version = entity.version
                             )
                         }
                     )
@@ -100,7 +100,8 @@ class SavedReviewsRepositoryImpl(
                     authorName = review.authorName,
                     rating = review.rating,
                     text = review.text,
-                    commentsCount = review.commentsCount
+                    commentsCount = review.commentsCount,
+                    version = review.version
                 )
             )
             saveCounter += 1L
