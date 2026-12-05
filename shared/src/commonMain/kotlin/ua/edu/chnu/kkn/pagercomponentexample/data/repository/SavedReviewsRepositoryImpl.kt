@@ -31,7 +31,7 @@ class SavedReviewsRepositoryImpl(
             reviewDao.observeReviewsWithMetadata(),
             productDao.observeAll()
         ) { reviewsWithMeta, products ->
-            val productNames = products.associate { it.productId to it.productName }
+            val productNames = products.associate { it.productId to it.fullName() }
             reviewsWithMeta
                 .map { item ->
                     val entity = item.review
@@ -61,14 +61,15 @@ class SavedReviewsRepositoryImpl(
             groups
                 .filter { it.reviews.isNotEmpty() }
                 .map { group ->
+                    val displayName = group.product.fullName()
                     ProductReviewsGroup(
                         productId = group.product.productId,
-                        productName = group.product.productName,
+                        productName = displayName,
                         reviews = group.reviews.map { entity ->
                             Review(
                                 id = entity.id,
                                 productId = entity.productId,
-                                productName = group.product.productName,
+                                productName = displayName,
                                 authorName = entity.authorName,
                                 rating = entity.rating,
                                 text = entity.reviewText,
@@ -87,10 +88,12 @@ class SavedReviewsRepositoryImpl(
             removeSavedReview(review.id)
             false
         } else {
+            val (title, subtitle) = splitProductName(review.productName)
             productDao.insert(
                 ProductEntity(
                     productId = review.productId,
-                    productName = review.productName
+                    title = title,
+                    subtitle = subtitle
                 )
             )
             reviewDao.insert(
@@ -120,5 +123,18 @@ class SavedReviewsRepositoryImpl(
     override suspend fun removeSavedReview(reviewId: String) {
         reviewMetadataDao.deleteById(reviewId)
         reviewDao.deleteById(reviewId)
+    }
+
+    private fun ProductEntity.fullName(): String {
+        return if (subtitle.isNotBlank()) "$title • $subtitle" else title
+    }
+
+    private fun splitProductName(productName: String): Pair<String, String> {
+        val parts = productName.split(" • ", limit = 2)
+        return if (parts.size == 2) {
+            parts[0] to parts[1]
+        } else {
+            productName to ""
+        }
     }
 }
