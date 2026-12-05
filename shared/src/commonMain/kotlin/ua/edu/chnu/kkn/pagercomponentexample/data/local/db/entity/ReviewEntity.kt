@@ -11,7 +11,7 @@ data class ReviewEntity(
     val productId: Long,
     val authorName: String,
     val rating: Int,
-    val text: String,
+    val reviewText: String,
     val commentsCount: Int,
     @ColumnInfo(defaultValue = "1")
     val version: Int = 1

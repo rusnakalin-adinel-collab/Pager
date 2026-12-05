@@ -43,7 +43,7 @@ class SavedReviewsRepositoryImpl(
                             productName = productNames[entity.productId] ?: "Product #${entity.productId}",
                             authorName = entity.authorName,
                             rating = entity.rating,
-                            text = entity.text,
+                            text = entity.reviewText,
                             commentsCount = entity.commentsCount,
                             version = entity.version
                         ),
@@ -71,7 +71,7 @@ class SavedReviewsRepositoryImpl(
                                 productName = group.product.productName,
                                 authorName = entity.authorName,
                                 rating = entity.rating,
-                                text = entity.text,
+                                text = entity.reviewText,
                                 commentsCount = entity.commentsCount,
                                 version = entity.version
                             )
@@ -99,7 +99,7 @@ class SavedReviewsRepositoryImpl(
                     productId = review.productId,
                     authorName = review.authorName,
                     rating = review.rating,
-                    text = review.text,
+                    reviewText = review.text,
                     commentsCount = review.commentsCount,
                     version = review.version
                 )
